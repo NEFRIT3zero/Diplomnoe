@@ -548,6 +548,23 @@ namespace PythonInterpreter
                     continue;
                 }
 
+                if (Match(TokenType.Dot))
+                {
+                    Token dotToken = Previous();
+                    Token member = Consume(
+                        TokenType.Identifier,
+                        "После '.' ожидается имя свойства или метода."
+                    );
+
+                    expression = new MemberAccessNode(
+                        expression,
+                        member.Lexeme,
+                        dotToken.Line
+                    );
+
+                    continue;
+                }
+
                 if (Match(TokenType.LeftBracket))
                 {
                     Token indexToken = Previous();
