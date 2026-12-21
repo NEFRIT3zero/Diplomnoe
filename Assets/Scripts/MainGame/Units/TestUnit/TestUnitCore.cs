@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-public class TestUnitCore : MonoBehaviour
+public class TestUnitCore : MonoBehaviour, IGameUnit
 {
     [SerializeField] private float moveSpeed = 2f;
     private void Start()
