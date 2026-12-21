@@ -75,9 +75,7 @@ namespace PythonInterpreter
             env.Define("float", new BuiltinFunction("float", ToFloat));
             env.Define("bool", new BuiltinFunction("bool", ToBoolean));
 
-            env.Define("move", new BuiltinFunction("move", Move));
-            env.Define("get_x", new BuiltinFunction("get_x", GetX));
-            env.Define("get_y", new BuiltinFunction("get_y", GetY));
+            env.Define("get_unit", new BuiltinFunction("get_unit", GetUnit));
         }
 
         private void ExecuteStatements(List<StatementNode> statements, EnvironmentFrame env)
@@ -222,6 +220,10 @@ namespace PythonInterpreter
             IndexNode index = expression as IndexNode;
             if (index != null) return GetIndex(Evaluate(index.Target, env), Evaluate(index.Index, env), expression.Line);
 
+            MemberAccessNode member = expression as MemberAccessNode;
+            if (member != null)
+                return GetMember(Evaluate(member.Target, env), member.MemberName, expression.Line);
+
             CallNode call = expression as CallNode;
             if (call != null)
             {
@@ -297,6 +299,9 @@ namespace PythonInterpreter
         {
             BuiltinFunction builtin = callee as BuiltinFunction;
             if (builtin != null) return builtin.Invoke(args, line);
+
+            BoundMethod method = callee as BoundMethod;
+            if (method != null) return method.Invoke(args, line);
 
             UserFunction function = callee as UserFunction;
             if (function == null) throw Error(line, "Объект не является функцией.");
@@ -558,55 +563,65 @@ namespace PythonInterpreter
             }
             PyRange range = value as PyRange;
             if (range != null) return "range(" + range.Start + ", " + range.Stop + ", " + range.Step + ")";
-            return "<function>";
+            if (value is PyUnit) return "<Unit>";
+            if (value is BoundMethod) return value.ToString();
+            return "<object>";
         }
 
-        private object GetX(List<object> args, int line)
+        private object GetUnit(List<object> args, int line)
         {
-            RequireArgumentCount("get_x", args, 0, line);
-
+            RequireArgumentCount("get_unit", args, 1, line);
             if (gameApi == null)
                 throw Error(line, "Игровое API не подключено.");
-
-            return gameApi.GetX();
-        }
-
-        private object GetY(List<object> args, int line)
-        {
-            RequireArgumentCount("get_y", args, 0, line);
-
-            if (gameApi == null)
-                throw Error(line, "Игровое API не подключено.");
-
-            return gameApi.GetY();
-        }
-
-        private object Move(List<object> args, int line)
-        {
-            // Проверяем количество аргументов.
-            RequireArgumentCount("move", args, 2, line);
-
-            // Проверяем наличие игрового API.
-            if (gameApi == null)
-                throw Error(line, "Игровое API не подключено.");
-
-            // Проверяем тип первого аргумента.
             if (!(args[0] is string))
-                throw Error(line, "Первый аргумент move() должен быть строкой.");
+                throw Error(line, "Аргумент get_unit() должен быть строковым идентификатором.");
 
-            string direction = (string)args[0];
+            try
+            {
+                IGameUnit unit = gameApi.GetUnit((string)args[0]);
+                if (unit == null)
+                    throw Error(line, "Игровое API вернуло пустой объект юнита.");
+                return new PyUnit(unit);
+            }
+            catch (InterpreterException) { throw; }
+            catch (Exception ex) { throw Error(line, ex.Message); }
+        }
 
-            // Проверяем тип второго аргумента.
-            int distance = ToInt(args[1], line);
+        private object GetMember(object target, string memberName, int line)
+        {
+            PyUnit unit = target as PyUnit;
+            if (unit == null)
+                throw Error(line, "Обращение к членам поддерживается только для игровых объектов.");
 
-            // Проверяем допустимое расстояние.
-            if (distance < 0)
-                throw Error(line, "Расстояние не может быть отрицательным.");
-
-            // Передаём команду игровому API.
-            gameApi.Move(direction, distance);
-
-            return null;
+            switch (memberName)
+            {
+                case "move":
+                    return new BoundMethod("move", delegate(List<object> args, int callLine)
+                    {
+                        RequireArgumentCount("move", args, 2, callLine);
+                        if (!(args[0] is string))
+                            throw Error(callLine, "Первый аргумент move() должен быть строкой.");
+                        int distance = ToInt(args[1], callLine);
+                        if (distance < 0)
+                            throw Error(callLine, "Расстояние не может быть отрицательным.");
+                        unit.GameUnit.Move((string)args[0], distance);
+                        return null;
+                    });
+                case "get_x":
+                    return new BoundMethod("get_x", delegate(List<object> args, int callLine)
+                    {
+                        RequireArgumentCount("get_x", args, 0, callLine);
+                        return unit.GameUnit.GetX();
+                    });
+                case "get_y":
+                    return new BoundMethod("get_y", delegate(List<object> args, int callLine)
+                    {
+                        RequireArgumentCount("get_y", args, 0, callLine);
+                        return unit.GameUnit.GetY();
+                    });
+                default:
+                    throw Error(line, "У игрового объекта нет метода '" + memberName + "'.");
+            }
         }
 
         private string FormatRepr(object value)
@@ -647,6 +662,26 @@ namespace PythonInterpreter
             { this.name = name; this.callback = callback; }
             public object Invoke(List<object> args, int line) { return callback(args, line); }
             public override string ToString() { return "<built-in function " + name + ">"; }
+        }
+
+        private sealed class BoundMethod
+        {
+            private readonly string name;
+            private readonly Func<List<object>, int, object> callback;
+            public BoundMethod(string name, Func<List<object>, int, object> callback)
+            {
+                this.name = name;
+                this.callback = callback;
+            }
+            public object Invoke(List<object> args, int line) { return callback(args, line); }
+            public override string ToString() { return "<bound method " + name + ">"; }
+        }
+
+        private sealed class PyUnit
+        {
+            public IGameUnit GameUnit { get; private set; }
+            public PyUnit(IGameUnit gameUnit) { GameUnit = gameUnit; }
+            public override string ToString() { return "<Unit>"; }
         }
 
         private sealed class UserFunction
