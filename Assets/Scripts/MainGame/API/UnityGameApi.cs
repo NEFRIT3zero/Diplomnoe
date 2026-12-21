@@ -1,34 +1,41 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using PythonInterpreter;
 
 public class UnityGameApi : MonoBehaviour, IGameAPI
 {
+    [Serializable]
+    private class UnitReference
+    {
+        public string id;
+        public TestUnitCore unit;
+    }
+
+    // Совместимость с текущей тестовой сценой: target доступен как unit1.
     [SerializeField] private TestUnitCore target;
+    [SerializeField] private List<UnitReference> units = new List<UnitReference>();
 
-    public double GetX()
+    public IGameUnit GetUnit(string id)
     {
-        if (target == null)
-            throw new System.InvalidOperationException("Тестовый юнит для получения координат не назначен.");
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("Идентификатор юнита не может быть пустым.");
 
-        return target.GetX();
-    }
+        if (id == "unit1" && target != null)
+            return target;
 
-    public double GetY()
-    {
-        if (target == null)
-            throw new System.InvalidOperationException("Тестовый юнит для получения координат не назначен.");
-
-        return target.GetY();
-    }
-
-    public void Move(string direction, int distance)
-    {
-        if (target == null)
+        for (int i = 0; i < units.Count; i++)
         {
-            Debug.LogError("Объект для перемещения не назначен.");
-            return;
+            UnitReference entry = units[i];
+            if (entry != null && entry.id == id)
+            {
+                if (entry.unit == null)
+                    throw new InvalidOperationException("Для юнита '" + id + "' не назначен объект.");
+
+                return entry.unit;
+            }
         }
 
-        target.Move(direction, distance);
+        throw new InvalidOperationException("Юнит с идентификатором '" + id + "' не найден.");
     }
 }
