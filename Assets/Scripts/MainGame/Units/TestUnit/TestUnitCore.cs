@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using PythonInterpreter;
 
 public class TestUnitCore : MonoBehaviour, IGameUnit
 {
@@ -12,12 +13,12 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
 
 
 
-    public float GetX()
+    public double GetX()
     {
         return transform.position.x;
     }
 
-    public float GetY()
+    public double GetY()
     {
         return transform.position.y;
     }
