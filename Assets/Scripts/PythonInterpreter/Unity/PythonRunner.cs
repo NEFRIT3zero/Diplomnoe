@@ -12,6 +12,7 @@ public class PythonRunner : MonoBehaviour
     [SerializeField] private TMP_InputField codeInput;
     [SerializeField] private TMP_Text outputText;
     [SerializeField] private Button runButton;
+    [SerializeField] private UnityGameApi gameApi;
 
     private void OnEnable()
     {
@@ -48,7 +49,7 @@ public class PythonRunner : MonoBehaviour
             ProgramNode program = parser.Parse();
 
             // 3. Выполнение программы
-            Interpreter interpreter = new Interpreter();
+            Interpreter interpreter = new Interpreter(new InterpreterOptions(), gameApi);
             ExecutionResult result = interpreter.Execute(program);
 
             // 4. Отображение результата

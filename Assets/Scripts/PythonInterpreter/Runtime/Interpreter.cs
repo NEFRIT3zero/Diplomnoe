@@ -18,12 +18,16 @@ namespace PythonInterpreter
         private int callDepth;
 
         public event Action<ExecutionEvent> ExecutionEventRaised;
+        private readonly IGameAPI gameApi;
 
-        public Interpreter() : this(new InterpreterOptions()) { }
+        public Interpreter() : this(new InterpreterOptions(), null) { }
 
-        public Interpreter(InterpreterOptions options)
+        public Interpreter(InterpreterOptions options): this(options, null) { }
+
+        public Interpreter(InterpreterOptions options, IGameAPI gameAPI)
         {
             this.options = options ?? new InterpreterOptions();
+            this.gameApi = gameAPI;
         }
 
         public ExecutionResult Execute(ProgramNode program)
@@ -70,6 +74,8 @@ namespace PythonInterpreter
             env.Define("int", new BuiltinFunction("int", ToInteger));
             env.Define("float", new BuiltinFunction("float", ToFloat));
             env.Define("bool", new BuiltinFunction("bool", ToBoolean));
+
+            env.Define("move", new BuiltinFunction("move", Move));
         }
 
         private void ExecuteStatements(List<StatementNode> statements, EnvironmentFrame env)
@@ -551,6 +557,34 @@ namespace PythonInterpreter
             PyRange range = value as PyRange;
             if (range != null) return "range(" + range.Start + ", " + range.Stop + ", " + range.Step + ")";
             return "<function>";
+        }
+
+        private object Move(List<object> args, int line)
+        {
+            // Проверяем количество аргументов.
+            RequireArgumentCount("move", args, 2, line);
+
+            // Проверяем наличие игрового API.
+            if (gameApi == null)
+                throw Error(line, "Игровое API не подключено.");
+
+            // Проверяем тип первого аргумента.
+            if (!(args[0] is string))
+                throw Error(line, "Первый аргумент move() должен быть строкой.");
+
+            string direction = (string)args[0];
+
+            // Проверяем тип второго аргумента.
+            int distance = ToInt(args[1], line);
+
+            // Проверяем допустимое расстояние.
+            if (distance < 0)
+                throw Error(line, "Расстояние не может быть отрицательным.");
+
+            // Передаём команду игровому API.
+            gameApi.Move(direction, distance);
+
+            return null;
         }
 
         private string FormatRepr(object value)
