@@ -18,15 +18,29 @@ if x < y:
             var tokens = lexer.Tokenize();
 
             Parser parser = new Parser(tokens);
-            var program = parser.Parse();
+            ProgramNode program = parser.Parse();
 
-            Debug.Log("Лексический и синтаксический анализ завершены!");
-            Debug.Log($"Количество токенов: {tokens.Count}");
-            Debug.Log($"Количество инструкций: {program.Statements.Count}");
+            Debug.Log("Лексический анализ: " + tokens.Count + " токенов.");
+            Debug.Log("Синтаксический анализ: " + program.Statements.Count + " инструкции.");
+
+            Interpreter interpreter = new Interpreter();
+            ExecutionResult result = interpreter.Execute(program);
+
+            if (result.Success)
+            {
+                Debug.Log("Результат выполнения Python-кода:");
+                Debug.Log(result.Output);
+                Debug.Log("Количество операций: " + result.Steps);
+            }
+            else
+            {
+                Debug.LogError(result.Error);
+                Debug.Log("Вывод до ошибки: " + result.Output);
+            }
         }
         catch (System.Exception exception)
         {
             Debug.LogError(exception);
         }
     }
-    }
+}
