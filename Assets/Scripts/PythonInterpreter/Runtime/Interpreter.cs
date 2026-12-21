@@ -76,6 +76,8 @@ namespace PythonInterpreter
             env.Define("bool", new BuiltinFunction("bool", ToBoolean));
 
             env.Define("move", new BuiltinFunction("move", Move));
+            env.Define("get_x", new BuiltinFunction("get_x", GetX));
+            env.Define("get_y", new BuiltinFunction("get_y", GetY));
         }
 
         private void ExecuteStatements(List<StatementNode> statements, EnvironmentFrame env)
@@ -557,6 +559,26 @@ namespace PythonInterpreter
             PyRange range = value as PyRange;
             if (range != null) return "range(" + range.Start + ", " + range.Stop + ", " + range.Step + ")";
             return "<function>";
+        }
+
+        private object GetX(List<object> args, int line)
+        {
+            RequireArgumentCount("get_x", args, 0, line);
+
+            if (gameApi == null)
+                throw Error(line, "Игровое API не подключено.");
+
+            return gameApi.GetX();
+        }
+
+        private object GetY(List<object> args, int line)
+        {
+            RequireArgumentCount("get_y", args, 0, line);
+
+            if (gameApi == null)
+                throw Error(line, "Игровое API не подключено.");
+
+            return gameApi.GetY();
         }
 
         private object Move(List<object> args, int line)

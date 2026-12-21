@@ -12,6 +12,16 @@ public class TestUnitCore : MonoBehaviour
 
 
 
+    public float GetX()
+    {
+        return transform.position.x;
+    }
+
+    public float GetY()
+    {
+        return transform.position.y;
+    }
+
     public void Move(string direction, int distance)
     {
         Vector2 target = transform.position;
