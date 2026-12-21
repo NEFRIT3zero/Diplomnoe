@@ -294,6 +294,20 @@ namespace PythonInterpreter
         }
     }
 
+    // Доступ к члену объекта: unit.move, unit.get_x.
+    public sealed class MemberAccessNode : ExpressionNode
+    {
+        public ExpressionNode Target { get; private set; }
+        public string MemberName { get; private set; }
+
+        public MemberAccessNode(ExpressionNode target, string memberName, int line)
+            : base(line)
+        {
+            Target = target;
+            MemberName = memberName;
+        }
+    }
+
     // Индексация: list[0], dictionary["key"].
     public sealed class IndexNode : ExpressionNode
     {
