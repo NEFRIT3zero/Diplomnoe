@@ -1,8 +1,14 @@
-using UnityEngine;
-
-public interface IGameAPI
+namespace PythonInterpreter
 {
-    double GetX();
-    double GetY();
-    void Move(string direction, int distance);
+    public interface IGameUnit
+    {
+        void Move(string direction, int distance);
+        double GetX();
+        double GetY();
+    }
+
+    public interface IGameAPI
+    {
+        IGameUnit GetUnit(string id);
+    }
 }
