@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading;
 using UnityEngine;
 using PythonInterpreter;
 
@@ -24,7 +26,35 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
     [SerializeField] private List<UnitReference> units = new List<UnitReference>();
     [SerializeField] private List<BuildingReference> buildings = new List<BuildingReference>();
 
+    private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
+    private int mainThreadId;
+
+    private void Awake()
+    {
+        mainThreadId = Thread.CurrentThread.ManagedThreadId;
+    }
+
+    // Вызывается PythonRunner каждый кадр, пока работает интерпретатор.
+    // Все обращения к объектам Unity выполняются из главного потока.
+    public void ProcessPendingCalls()
+    {
+        while (mainThreadQueue.TryDequeue(out Action action))
+            action();
+    }
+
     public IGameUnit GetUnit(string id)
+    {
+        TestUnitCore unit = InvokeOnMainThread(() => FindUnit(id));
+        return new ThreadSafeGameUnit(this, unit);
+    }
+
+    public IGameBuilding GetBuilding(string id)
+    {
+        Building building = InvokeOnMainThread(() => FindBuilding(id));
+        return new ThreadSafeGameBuilding(this, building);
+    }
+
+    private TestUnitCore FindUnit(string id)
     {
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Идентификатор юнита не может быть пустым.");
@@ -47,7 +77,7 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
         throw new InvalidOperationException("Юнит с идентификатором '" + id + "' не найден.");
     }
 
-    public IGameBuilding GetBuilding(string id)
+    private Building FindBuilding(string id)
     {
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Идентификатор здания не может быть пустым.");
@@ -65,5 +95,120 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
         }
 
         throw new InvalidOperationException("Здание с идентификатором '" + id + "' не найдено.");
+    }
+
+    private T InvokeOnMainThread<T>(Func<T> callback)
+    {
+        if (Thread.CurrentThread.ManagedThreadId == mainThreadId)
+            return callback();
+
+        T result = default(T);
+        Exception exception = null;
+        using (ManualResetEvent completed = new ManualResetEvent(false))
+        {
+            mainThreadQueue.Enqueue(() =>
+            {
+                try { result = callback(); }
+                catch (Exception ex) { exception = ex; }
+                finally { completed.Set(); }
+            });
+
+            completed.WaitOne();
+        }
+
+        if (exception != null)
+            throw exception;
+
+        return result;
+    }
+
+    private void InvokeOnMainThread(Action callback)
+    {
+        InvokeOnMainThread<object>(() =>
+        {
+            callback();
+            return null;
+        });
+    }
+
+    private void MoveAndWait(TestUnitCore unit, string direction, int distance)
+    {
+        if (Thread.CurrentThread.ManagedThreadId == mainThreadId)
+        {
+            unit.Move(direction, distance);
+            return;
+        }
+
+        using (ManualResetEvent completed = new ManualResetEvent(false))
+        {
+            mainThreadQueue.Enqueue(() =>
+            {
+                try
+                {
+                    unit.Move(direction, distance, () => completed.Set());
+                }
+                catch
+                {
+                    completed.Set();
+                    throw;
+                }
+            });
+
+            completed.WaitOne();
+        }
+    }
+
+    private sealed class ThreadSafeGameUnit : IGameUnit
+    {
+        private readonly UnityGameApi owner;
+        private readonly TestUnitCore unit;
+
+        public ThreadSafeGameUnit(UnityGameApi owner, TestUnitCore unit)
+        {
+            this.owner = owner;
+            this.unit = unit;
+        }
+
+        public void Move(string direction, int distance)
+        {
+            owner.MoveAndWait(unit, direction, distance);
+        }
+
+        public double GetX()
+        {
+            return owner.InvokeOnMainThread(() => unit.GetX());
+        }
+
+        public double GetY()
+        {
+            return owner.InvokeOnMainThread(() => unit.GetY());
+        }
+
+        public int Mine()
+        {
+            return owner.InvokeOnMainThread(() => unit.Mine());
+        }
+
+        public int Unload()
+        {
+            return owner.InvokeOnMainThread(() => unit.Unload());
+        }
+    }
+
+    private sealed class ThreadSafeGameBuilding : IGameBuilding
+    {
+        private readonly UnityGameApi owner;
+        private readonly Building building;
+
+        public ThreadSafeGameBuilding(UnityGameApi owner, Building building)
+        {
+            this.owner = owner;
+            this.building = building;
+        }
+
+        public List<double> GetCoordinates()
+        {
+            return owner.InvokeOnMainThread(() => building.GetCoordinates());
+        }
     }
 }
