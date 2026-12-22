@@ -12,9 +12,17 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
         public TestUnitCore unit;
     }
 
+    [Serializable]
+    private class BuildingReference
+    {
+        public string id;
+        public Building building;
+    }
+
     // Совместимость с текущей тестовой сценой: target доступен как unit1.
     [SerializeField] private TestUnitCore target;
     [SerializeField] private List<UnitReference> units = new List<UnitReference>();
+    [SerializeField] private List<BuildingReference> buildings = new List<BuildingReference>();
 
     public IGameUnit GetUnit(string id)
     {
@@ -37,5 +45,25 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
         }
 
         throw new InvalidOperationException("Юнит с идентификатором '" + id + "' не найден.");
+    }
+
+    public IGameBuilding GetBuilding(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("Идентификатор здания не может быть пустым.");
+
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            BuildingReference entry = buildings[i];
+            if (entry != null && entry.id == id)
+            {
+                if (entry.building == null)
+                    throw new InvalidOperationException("Для здания '" + id + "' не назначен объект.");
+
+                return entry.building;
+            }
+        }
+
+        throw new InvalidOperationException("Здание с идентификатором '" + id + "' не найдено.");
     }
 }
