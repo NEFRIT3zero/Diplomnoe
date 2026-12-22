@@ -17,8 +17,6 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
         Move("right", 10);
     }
 
-
-
     public double GetX()
     {
         return transform.position.x;
@@ -75,30 +73,46 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
 
     public void Move(string direction, int distance)
     {
-        Vector2 target = transform.position;
-
-        switch (direction.ToLower())
-        {
-            case "up": target += Vector2.up * distance; break;
-            case "down": target += Vector2.down * distance; break;
-            case "left": target += Vector2.left * distance; break;
-            case "right": target += Vector2.right * distance; break;
-            default: Debug.LogError("Unknown direction: " + direction); return;
-        }
-
-        StartCoroutine(MoveCorutine(target));
-
+        Move(direction, distance, null);
     }
 
-    private IEnumerator MoveCorutine(Vector2 target)
+    // Вариант с callback используется UnityGameApi, чтобы интерпретатор
+    // мог продолжить выполнение только после завершения анимации движения.
+    public void Move(string direction, int distance, Action onComplete)
     {
-        while (Vector3.Distance(transform.position, target) > 0.01f)
+        Vector2 destination = transform.position;
+
+        switch (direction.ToLowerInvariant())
         {
-            transform.position = Vector2.MoveTowards(transform.position, target, moveSpeed);
+            case "up": destination += Vector2.up * distance; break;
+            case "down": destination += Vector2.down * distance; break;
+            case "left": destination += Vector2.left * distance; break;
+            case "right": destination += Vector2.right * distance; break;
+            default:
+                Debug.LogError("Unknown direction: " + direction);
+                if (onComplete != null)
+                    onComplete();
+                return;
+        }
+
+        StartCoroutine(MoveCoroutine(destination, onComplete));
+    }
+
+    private IEnumerator MoveCoroutine(Vector2 destination, Action onComplete)
+    {
+        while (Vector2.Distance(transform.position, destination) > 0.01f)
+        {
+            transform.position = Vector2.MoveTowards(
+                transform.position,
+                destination,
+                moveSpeed * Time.deltaTime);
+
             yield return null;
         }
 
-        transform.position = target;
-    }
+        transform.position = destination;
 
+        if (onComplete != null)
+            onComplete();
+    }
 }
