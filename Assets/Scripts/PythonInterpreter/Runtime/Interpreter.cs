@@ -589,6 +589,61 @@ namespace PythonInterpreter
 
         private object GetMember(object target, string memberName, int line)
         {
+            // Методы встроенного типа list.
+            List<object> list = target as List<object>;
+            if (list != null)
+            {
+                switch (memberName)
+                {
+                    case "append":
+                        return new BoundMethod("append", delegate(List<object> args, int callLine)
+                        {
+                            RequireArgumentCount("append", args, 1, callLine);
+                            if (list.Count >= options.MaxCollectionSize)
+                                throw Error(callLine, "Превышен максимальный размер списка.");
+                            list.Add(args[0]);
+                            return null;
+                        });
+                    case "remove":
+                        return new BoundMethod("remove", delegate(List<object> args, int callLine)
+                        {
+                            RequireArgumentCount("remove", args, 1, callLine);
+                            for (int i = 0; i < list.Count; i++)
+                            {
+                                if (ValuesEqual(list[i], args[0]))
+                                {
+                                    list.RemoveAt(i);
+                                    return null;
+                                }
+                            }
+                            throw Error(callLine, "Элемент для удаления отсутствует в списке.");
+                        });
+                    case "pop":
+                        return new BoundMethod("pop", delegate(List<object> args, int callLine)
+                        {
+                            if (args.Count > 1)
+                                throw Error(callLine, "pop() ожидает не более одного аргумента.");
+                            if (list.Count == 0)
+                                throw Error(callLine, "Нельзя удалить элемент из пустого списка.");
+                            int index = args.Count == 0
+                                ? list.Count - 1
+                                : NormalizeIndex(ToInt(args[0], callLine), list.Count, callLine);
+                            object value = list[index];
+                            list.RemoveAt(index);
+                            return value;
+                        });
+                    case "clear":
+                        return new BoundMethod("clear", delegate(List<object> args, int callLine)
+                        {
+                            RequireArgumentCount("clear", args, 0, callLine);
+                            list.Clear();
+                            return null;
+                        });
+                    default:
+                        throw Error(line, "У списка нет метода '" + memberName + "'.");
+                }
+            }
+
             PyUnit unit = target as PyUnit;
             if (unit == null)
                 throw Error(line, "Обращение к членам поддерживается только для игровых объектов.");
