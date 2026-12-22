@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
@@ -264,17 +263,9 @@ public class MobileGameLayout : MonoBehaviour
 
     private bool IsOverEditor(Vector2 screenPosition)
     {
-        if (screenPosition.y / Screen.height >= sceneHeight)
-            return false;
-
-        if (EventSystem.current == null)
-            return true;
-
-#if UNITY_EDITOR || UNITY_STANDALONE
-        return EventSystem.current.IsPointerOverGameObject();
-#else
-        return EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId);
-#endif
+        // The camera is only visible above the editor panel.
+        // Do not pan the world when the user touches any part of the lower UI area.
+        return screenPosition.y / Screen.height < sceneHeight;
     }
 
     private void PanCamera(Vector2 screenDelta)
