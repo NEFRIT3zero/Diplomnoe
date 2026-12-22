@@ -122,15 +122,6 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
         return result;
     }
 
-    private void InvokeOnMainThread(Action callback)
-    {
-        InvokeOnMainThread<object>(() =>
-        {
-            callback();
-            return null;
-        });
-    }
-
     private void MoveAndWait(TestUnitCore unit, string direction, int distance)
     {
         if (Thread.CurrentThread.ManagedThreadId == mainThreadId)
@@ -139,6 +130,7 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
             return;
         }
 
+        Exception movementException = null;
         using (ManualResetEvent completed = new ManualResetEvent(false))
         {
             mainThreadQueue.Enqueue(() =>
@@ -147,15 +139,18 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
                 {
                     unit.Move(direction, distance, () => completed.Set());
                 }
-                catch
+                catch (Exception ex)
                 {
+                    movementException = ex;
                     completed.Set();
-                    throw;
                 }
             });
 
             completed.WaitOne();
         }
+
+        if (movementException != null)
+            throw movementException;
     }
 
     private sealed class ThreadSafeGameUnit : IGameUnit
