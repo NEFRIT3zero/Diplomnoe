@@ -76,6 +76,7 @@ namespace PythonInterpreter
             env.Define("bool", new BuiltinFunction("bool", ToBoolean));
 
             env.Define("get_unit", new BuiltinFunction("get_unit", GetUnit));
+            env.Define("get_building", new BuiltinFunction("get_building", GetBuilding));
         }
 
         private void ExecuteStatements(List<StatementNode> statements, EnvironmentFrame env)
@@ -587,6 +588,25 @@ namespace PythonInterpreter
             catch (Exception ex) { throw Error(line, ex.Message); }
         }
 
+        private object GetBuilding(List<object> args, int line)
+        {
+            RequireArgumentCount("get_building", args, 1, line);
+            if (gameApi == null)
+                throw Error(line, "Игровое API не подключено.");
+            if (!(args[0] is string))
+                throw Error(line, "Аргумент get_building() должен быть строковым идентификатором.");
+
+            try
+            {
+                IGameBuilding building = gameApi.GetBuilding((string)args[0]);
+                if (building == null)
+                    throw Error(line, "Игровое API вернуло пустой объект здания.");
+                return new PyBuilding(building);
+            }
+            catch (InterpreterException) { throw; }
+            catch (Exception ex) { throw Error(line, ex.Message); }
+        }
+
         private object GetMember(object target, string memberName, int line)
         {
             // Методы встроенного типа list.
@@ -644,6 +664,24 @@ namespace PythonInterpreter
                 }
             }
 
+            PyBuilding building = target as PyBuilding;
+            if (building != null)
+            {
+                if (memberName == "get_coordinates")
+                {
+                    return new BoundMethod("get_coordinates", delegate(List<object> args, int callLine)
+                    {
+                        RequireArgumentCount("get_coordinates", args, 0, callLine);
+                        List<double> coordinates = building.GameBuilding.GetCoordinates();
+                        if (coordinates == null || coordinates.Count != 2)
+                            throw Error(callLine, "Здание должно возвращать ровно две координаты.");
+                        return new List<object> { coordinates[0], coordinates[1] };
+                    });
+                }
+
+                throw Error(line, "У здания нет метода '" + memberName + "'.");
+            }
+
             PyUnit unit = target as PyUnit;
             if (unit == null)
                 throw Error(line, "Обращение к членам поддерживается только для игровых объектов.");
@@ -673,6 +711,20 @@ namespace PythonInterpreter
                     {
                         RequireArgumentCount("get_y", args, 0, callLine);
                         return unit.GameUnit.GetY();
+                    });
+                case "mine":
+                    return new BoundMethod("mine", delegate(List<object> args, int callLine)
+                    {
+                        RequireArgumentCount("mine", args, 0, callLine);
+                        try { return (double)unit.GameUnit.Mine(); }
+                        catch (Exception ex) { throw Error(callLine, ex.Message); }
+                    });
+                case "unload":
+                    return new BoundMethod("unload", delegate(List<object> args, int callLine)
+                    {
+                        RequireArgumentCount("unload", args, 0, callLine);
+                        try { return (double)unit.GameUnit.Unload(); }
+                        catch (Exception ex) { throw Error(callLine, ex.Message); }
                     });
                 default:
                     throw Error(line, "У игрового объекта нет метода '" + memberName + "'.");
@@ -730,6 +782,13 @@ namespace PythonInterpreter
             }
             public object Invoke(List<object> args, int line) { return callback(args, line); }
             public override string ToString() { return "<bound method " + name + ">"; }
+        }
+
+        private sealed class PyBuilding
+        {
+            public IGameBuilding GameBuilding { get; private set; }
+            public PyBuilding(IGameBuilding building) { GameBuilding = building; }
+            public override string ToString() { return "<Building>"; }
         }
 
         private sealed class PyUnit
