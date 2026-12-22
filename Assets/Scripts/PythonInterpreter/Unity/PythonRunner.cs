@@ -1,6 +1,7 @@
-
 using System;
+using System.Collections;
 using System.Text;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -13,6 +14,8 @@ public class PythonRunner : MonoBehaviour
     [SerializeField] private TMP_Text outputText;
     [SerializeField] private Button runButton;
     [SerializeField] private UnityGameApi gameApi;
+
+    private bool isRunning;
 
     private void OnEnable()
     {
@@ -28,31 +31,56 @@ public class PythonRunner : MonoBehaviour
 
     public void RunCode()
     {
+        if (isRunning)
+            return;
+
         if (codeInput == null || outputText == null)
         {
             Debug.LogError("Не назначены элементы интерфейса!");
             return;
         }
 
-        string code = codeInput.text;
+        StartCoroutine(RunCodeCoroutine(codeInput.text));
+    }
+
+    private IEnumerator RunCodeCoroutine(string code)
+    {
+        isRunning = true;
+        if (runButton != null)
+            runButton.interactable = false;
 
         outputText.text = "Выполнение...";
 
-        try
+        Task<ExecutionResult> executionTask = Task.Run(() =>
         {
-            // 1. Лексический анализ
             Lexer lexer = new Lexer(code);
             var tokens = lexer.Tokenize();
 
-            // 2. Синтаксический анализ
             Parser parser = new Parser(tokens);
             ProgramNode program = parser.Parse();
 
-            // 3. Выполнение программы
             Interpreter interpreter = new Interpreter(new InterpreterOptions(), gameApi);
-            ExecutionResult result = interpreter.Execute(program);
+            return interpreter.Execute(program);
+        });
 
-            // 4. Отображение результата
+        while (!executionTask.IsCompleted)
+        {
+            // Интерпретатор выполняется в рабочем потоке.
+            // Unity API вызывается только здесь, в главном потоке.
+            if (gameApi != null)
+                gameApi.ProcessPendingCalls();
+
+            yield return null;
+        }
+
+        // Обрабатываем запросы, которые могли попасть в очередь одновременно
+        // с завершением интерпретатора.
+        if (gameApi != null)
+            gameApi.ProcessPendingCalls();
+
+        try
+        {
+            ExecutionResult result = executionTask.GetAwaiter().GetResult();
             StringBuilder message = new StringBuilder();
 
             if (!string.IsNullOrEmpty(result.Output))
@@ -82,6 +110,12 @@ public class PythonRunner : MonoBehaviour
         {
             outputText.text = "Ошибка:\n" + exception.Message;
             Debug.LogException(exception);
+        }
+        finally
+        {
+            isRunning = false;
+            if (runButton != null)
+                runButton.interactable = true;
         }
     }
 }
