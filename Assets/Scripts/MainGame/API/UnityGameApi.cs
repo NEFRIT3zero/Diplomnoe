@@ -28,6 +28,7 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
 
     private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
     private int mainThreadId;
+    private ExecutionController executionController;
 
     private void Awake()
     {
@@ -36,8 +37,31 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
 
     // Вызывается PythonRunner каждый кадр, пока работает интерпретатор.
     // Все обращения к объектам Unity выполняются из главного потока.
+    public void SetExecutionController(ExecutionController controller)
+    {
+        executionController = controller;
+        UpdateUnitExecutionState();
+    }
+
+    private void UpdateUnitExecutionState()
+    {
+        bool paused = executionController != null && executionController.IsPaused;
+        bool stopped = executionController != null && executionController.IsStopped;
+
+        if (target != null)
+            target.SetExecutionState(paused, stopped);
+
+        for (int i = 0; i < units.Count; i++)
+        {
+            if (units[i] != null && units[i].unit != null)
+                units[i].unit.SetExecutionState(paused, stopped);
+        }
+    }
+
     public void ProcessPendingCalls()
     {
+        UpdateUnitExecutionState();
+
         while (mainThreadQueue.TryDequeue(out Action action))
             action();
     }

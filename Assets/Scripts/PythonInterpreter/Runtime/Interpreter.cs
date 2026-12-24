@@ -19,15 +19,20 @@ namespace PythonInterpreter
 
         public event Action<ExecutionEvent> ExecutionEventRaised;
         private readonly IGameAPI gameApi;
+        private readonly ExecutionController executionController;
 
         public Interpreter() : this(new InterpreterOptions(), null) { }
 
         public Interpreter(InterpreterOptions options): this(options, null) { }
 
         public Interpreter(InterpreterOptions options, IGameAPI gameAPI)
+            : this(options, gameAPI, null) { }
+
+        public Interpreter(InterpreterOptions options, IGameAPI gameAPI, ExecutionController executionController)
         {
             this.options = options ?? new InterpreterOptions();
             this.gameApi = gameAPI;
+            this.executionController = executionController;
         }
 
         public ExecutionResult Execute(ProgramNode program)
@@ -51,6 +56,12 @@ namespace PythonInterpreter
             {
                 return new ExecutionResult(false, output.ToString(),
                     "return нельзя использовать вне функции.", steps, globals.Snapshot());
+            }
+            catch (OperationCanceledException)
+            {
+                // Отмена должна дойти до PythonRunner, а не превращаться
+                // в обычную ошибку выполнения интерпретатора.
+                throw;
             }
             catch (InterpreterException ex)
             {
@@ -739,6 +750,8 @@ namespace PythonInterpreter
 
         private void Tick(int line)
         {
+            executionController?.Checkpoint();
+
             steps++;
             if (steps > options.MaxSteps)
                 throw Error(line, "Превышен лимит операций интерпретатора.");

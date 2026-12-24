@@ -11,10 +11,18 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
 
     private int storedResources;
     private Building currentBuilding;
+    private bool executionPaused;
+    private bool executionStopped;
 
     private void Start()
     {
         Move("right", 10);
+    }
+
+    public void SetExecutionState(bool paused, bool stopped)
+    {
+        executionPaused = paused;
+        executionStopped = stopped;
     }
 
     public double GetX()
@@ -102,6 +110,19 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
     {
         while (Vector2.Distance(transform.position, destination) > 0.01f)
         {
+            if (executionStopped)
+            {
+                if (onComplete != null)
+                    onComplete();
+                yield break;
+            }
+
+            if (executionPaused)
+            {
+                yield return null;
+                continue;
+            }
+
             transform.position = Vector2.MoveTowards(
                 transform.position,
                 destination,
