@@ -29,9 +29,36 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
     private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
     private int mainThreadId;
 
+    public event Action<string, int> ResourcesMined;
+    public event Action<string, int> ResourcesDelivered;
+
     private void Awake()
     {
         mainThreadId = Thread.CurrentThread.ManagedThreadId;
+        if (GetComponent<GameTaskManager>() == null)
+            gameObject.AddComponent<GameTaskManager>();
+    }
+
+    private string GetBuildingId(Building building)
+    {
+        for (int i = 0; i < buildings.Count; i++)
+            if (buildings[i] != null && buildings[i].building == building)
+                return buildings[i].id;
+        return null;
+    }
+
+    private void ReportMining(Building source, int amount)
+    {
+        string id = GetBuildingId(source);
+        if (amount > 0 && !string.IsNullOrEmpty(id))
+            ResourcesMined?.Invoke(id, amount);
+    }
+
+    private void ReportDelivery(Building destination, int amount)
+    {
+        string id = GetBuildingId(destination);
+        if (amount > 0 && !string.IsNullOrEmpty(id))
+            ResourcesDelivered?.Invoke(id, amount);
     }
 
     // Вызывается PythonRunner каждый кадр, пока работает интерпретатор.
@@ -181,12 +208,23 @@ public class UnityGameApi : MonoBehaviour, IGameAPI
 
         public int Mine()
         {
-            return owner.InvokeOnMainThread(() => unit.Mine());
+            return owner.InvokeOnMainThread(() =>
+            {
+                int amount = unit.Mine();
+                owner.ReportMining(unit.CurrentBuilding, amount);
+                return amount;
+            });
         }
 
         public int Unload()
         {
-            return owner.InvokeOnMainThread(() => unit.Unload());
+            return owner.InvokeOnMainThread(() =>
+            {
+                Building destination = unit.CurrentBuilding;
+                int amount = unit.Unload();
+                owner.ReportDelivery(destination, amount);
+                return amount;
+            });
         }
     }
 

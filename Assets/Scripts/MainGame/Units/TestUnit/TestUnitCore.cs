@@ -12,6 +12,8 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
     private int storedResources;
     private Building currentBuilding;
 
+    public Building CurrentBuilding { get { return currentBuilding; } }
+
     private void Start()
     {
         Move("right", 10);
