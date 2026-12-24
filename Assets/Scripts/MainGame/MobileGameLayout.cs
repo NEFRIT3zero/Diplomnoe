@@ -142,7 +142,7 @@ public class MobileGameLayout : MonoBehaviour
             codeInput.lineType = TMP_InputField.LineType.MultiLineNewline;
             codeInput.contentType = TMP_InputField.ContentType.Standard;
             codeInput.shouldHideMobileInput = false;
-            codeInput.textComponent.enableWordWrapping = false;
+            //codeInput.textComponent.enableWordWrapping = false;
             codeInput.textComponent.fontSize = 30f;
             codeInput.textComponent.color = new Color(0.88f, 0.91f, 0.96f);
             codeInput.targetGraphic.color = new Color(0.11f, 0.13f, 0.17f, 1f);
@@ -163,7 +163,7 @@ public class MobileGameLayout : MonoBehaviour
             outputText.fontSize = 22f;
             outputText.color = new Color(0.82f, 0.87f, 0.94f);
             outputText.alignment = TextAlignmentOptions.MidlineLeft;
-            outputText.enableWordWrapping = true;
+            //outputText.enableWordWrapping = true;
         }
 
         if (editorBackground != null)

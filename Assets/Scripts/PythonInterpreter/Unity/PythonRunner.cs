@@ -49,7 +49,10 @@ public class PythonRunner : MonoBehaviour
         if (runButton != null)
             runButton.interactable = false;
 
-        outputText.text = "Выполнение...";
+        if (!string.IsNullOrEmpty(outputText.text))
+            outputText.text += "\n";
+
+        outputText.text += "Выполнение...";
 
         Task<ExecutionResult> executionTask = Task.Run(() =>
         {
@@ -104,11 +107,14 @@ public class PythonRunner : MonoBehaviour
                 message.Append(result.Steps);
             }
 
-            outputText.text = message.ToString();
+            if (message.Length > 0)
+            {
+                outputText.text += "\n" + message.ToString();
+            }
         }
         catch (Exception exception)
         {
-            outputText.text = "Ошибка:\n" + exception.Message;
+            outputText.text += "\nОшибка:\n" + exception.Message;
             Debug.LogException(exception);
         }
         finally
