@@ -2,12 +2,14 @@ using System;
 using System.Collections;
 using UnityEngine;
 using PythonInterpreter;
+using TMPro;
 
 public class TestUnitCore : MonoBehaviour, IGameUnit
 {
     [SerializeField] private float moveSpeed = 2f;
     [SerializeField] private int maxStorage = 100;
     [SerializeField] private int miningAmount = 10;
+    [SerializeField] private TextMeshPro stored;
 
     private int storedResources;
     private Building currentBuilding;
@@ -17,6 +19,7 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
     private void Start()
     {
         Move("right", 10);
+        stored.text = storedResources.ToString();
     }
 
     public double GetX()
@@ -55,6 +58,7 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
 
         int extracted = mine.Extract(Mathf.Min(miningAmount, freeSpace));
         storedResources += extracted;
+        stored.text = storedResources.ToString();
         return extracted;
     }
 
@@ -70,6 +74,7 @@ public class TestUnitCore : MonoBehaviour, IGameUnit
 
         int received = warehouse.Receive(amount);
         storedResources -= received;
+        stored.text = storedResources.ToString();
         return received;
     }
 
